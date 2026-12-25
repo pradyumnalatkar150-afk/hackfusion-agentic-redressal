@@ -1,0 +1,4 @@
+grievance_id,submitted_at,category_id,department_id,priority,status,description,resolution_notes
+GRV-1001,2026-12-01T09:15:00Z,CAT-001,DEPT-001,medium,resolved,Pothole reported near Main Street junction.,Patched and inspected by road crew.
+GRV-1002,2026-12-05T14:30:00Z,CAT-002,DEPT-002,high,in_progress,Water main leaking outside Block B.,Crew dispatched; valve isolation underway.
+GRV-1003,2026-12-10T08:00:00Z,CAT-003,DEPT-003,medium,open,Missed garbage pickup on 4th Avenue for 3 days.,

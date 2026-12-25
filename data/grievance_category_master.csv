@@ -1,0 +1,4 @@
+category_id,category_name,sub_category,department_id,sla_hours,default_priority
+CAT-001,Infrastructure,Road Repair,DEPT-001,72,medium
+CAT-002,Water Supply,Pipe Leakage,DEPT-002,24,high
+CAT-003,Sanitation,Garbage Collection,DEPT-003,48,medium

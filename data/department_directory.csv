@@ -1,0 +1,4 @@
+department_id,department_name,contact_email,escalation_email,head_of_department
+DEPT-001,Public Works & Roads,roads@example.gov,escalation-roads@example.gov,TBD
+DEPT-002,Water Supply & Drainage,water@example.gov,escalation-water@example.gov,TBD
+DEPT-003,Sanitation & Waste Management,sanitation@example.gov,escalation-sanitation@example.gov,TBD
