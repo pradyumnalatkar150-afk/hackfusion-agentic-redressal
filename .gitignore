@@ -9,9 +9,11 @@ venv/
 # Environment
 .env
 .env.local
+.env.*.local
 
 # Node / Frontend
 node_modules/
+.next/
 dist/
 build/
 
