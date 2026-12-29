@@ -108,7 +108,15 @@ class GeminiExtractionProvider:
         except urllib.error.HTTPError as exc:
             if exc.code == 429:
                 raise IntakeProviderError("Gemini API rate limit exceeded.") from exc
-            raise IntakeProviderError(f"Gemini API HTTP error: {exc.code}.") from exc
+            detail_msg = ""
+            try:
+                err_body = json.loads(exc.read().decode("utf-8", errors="ignore"))
+                detail_msg = str(err_body.get("error", {}).get("message") or "")[:200]
+            except Exception:
+                detail_msg = ""
+            safe_detail = detail_msg.replace(self.api_key or "", "[REDACTED]") if detail_msg else ""
+            suffix = f" ({safe_detail})" if safe_detail else ""
+            raise IntakeProviderError(f"Gemini API HTTP error: {exc.code}{suffix}.") from exc
         except urllib.error.URLError as exc:
             raise IntakeProviderError("Gemini API connection failed or timed out.") from exc
         except (TimeoutError, json.JSONDecodeError) as exc:

@@ -292,6 +292,188 @@ class TestImportPipeline(unittest.TestCase):
             self.assertEqual(report["status"], "rolled_back")
             self.assertIn("duplicate department_id", report["error"])
 
+    def test_official_headers_and_optional_non_official_fields(self) -> None:
+        # Rewrite departments without is_real_contact/notes
+        _write_csv(
+            self.data_dir / "department_directory.csv",
+            [
+                "department_id",
+                "department_name",
+                "service_scope",
+                "jurisdiction_type",
+                "jurisdiction_mapping",
+                "contact_email_demo",
+                "contact_channel",
+                "mock_webhook_id",
+            ],
+            [
+                {
+                    "department_id": "D001",
+                    "department_name": "Public Works Department",
+                    "service_scope": "Roads",
+                    "jurisdiction_type": "District-wide",
+                    "jurisdiction_mapping": "Nanded",
+                    "contact_email_demo": "demo-pwd@example.invalid",
+                    "contact_channel": "Mock email + mock webhook",
+                    "mock_webhook_id": "MOCK-WEBHOOK-D001",
+                },
+            ],
+        )
+        # Rewrite categories using official Dataset Guide headers
+        _write_csv(
+            self.data_dir / "grievance_category_master.csv",
+            [
+                "category_id",
+                "category",
+                "subcategory",
+                "responsible_department_id",
+                "default_assignee",
+                "sla_days",
+                "sensitive",
+                "identity_hiding",
+                "default_priority",
+                "auto_resolution_allowed",
+            ],
+            [
+                {
+                    "category_id": "C001",
+                    "category": "Roads and Infrastructure",
+                    "subcategory": "Potholes / damaged roads",
+                    "responsible_department_id": "D001",
+                    "default_assignee": "PWD Junior Engineer",
+                    "sla_days": "5",
+                    "sensitive": "False",
+                    "identity_hiding": "False",
+                    "default_priority": "HIGH",
+                    "auto_resolution_allowed": "True",
+                },
+            ],
+        )
+        # Rewrite history without data_origin
+        _write_csv(
+            self.data_dir / "mock_grievance_history.csv",
+            [
+                "grievance_id",
+                "complaint_text",
+                "category_id",
+                "category",
+                "subcategory",
+                "department_id",
+                "broad_location_taluka",
+                "broad_location_locality",
+                "submission_date",
+                "resolution_date",
+                "status",
+                "resolution_text",
+                "citizen_feedback",
+                "priority",
+                "sla_days",
+                "sensitive",
+                "identity_hiding",
+                "resolution_actor",
+                "ai_auto_closed",
+            ],
+            [
+                {
+                    "grievance_id": "GRV-00001",
+                    "complaint_text": "Pothole near main square.",
+                    "category_id": "C001",
+                    "category": "Roads and Infrastructure",
+                    "subcategory": "Potholes / damaged roads",
+                    "department_id": "D001",
+                    "broad_location_taluka": "Nanded",
+                    "broad_location_locality": "Main Square",
+                    "submission_date": "2025-07-01",
+                    "resolution_date": "2025-07-03",
+                    "status": "Resolved",
+                    "resolution_text": "Patched.",
+                    "citizen_feedback": "Satisfied",
+                    "priority": "HIGH",
+                    "sla_days": "5",
+                    "sensitive": "False",
+                    "identity_hiding": "False",
+                    "resolution_actor": "HUMAN_OFFICER",
+                    "ai_auto_closed": "False",
+                },
+            ],
+        )
+
+        with self.SessionFactory() as session:
+            report = run_import_pipeline(
+                session,
+                self.data_dir,
+                expected_departments=1,
+                expected_categories=1,
+                expected_grievances=1,
+            )
+            self.assertEqual(report["status"], "success")
+            cat = session.get(GrievanceCategory, "C001")
+            self.assertIsNotNone(cat)
+            self.assertEqual(cat.responsible_department_id, "D001")
+            self.assertEqual(cat.default_assignee, "PWD Junior Engineer")
+            self.assertTrue(cat.auto_resolution_allowed)
+            dept = session.get(Department, "D001")
+            self.assertIsNone(dept.is_real_contact)
+            griev = session.get(Grievance, "GRV-00001")
+            self.assertIsNone(griev.data_origin)
+
+    def test_rejects_missing_safety_flag_instead_of_defaulting_false(self) -> None:
+        cat_path = self.data_dir / "grievance_category_master.csv"
+        text = cat_path.read_text(encoding="utf-8")
+        cat_path.write_text(
+            text.replace("False,False,True,False", ",False,True,False"),
+            encoding="utf-8",
+        )
+        with self.SessionFactory() as session:
+            report = run_import_pipeline(
+                session,
+                self.data_dir,
+                expected_departments=2,
+                expected_categories=2,
+                expected_grievances=2,
+            )
+            self.assertEqual(report["status"], "rolled_back")
+            self.assertIn("missing required safety/policy boolean field 'sensitive'", report["error"])
+
+    def test_rejects_sensitive_category_with_auto_resolution_allowed(self) -> None:
+        cat_path = self.data_dir / "grievance_category_master.csv"
+        text = cat_path.read_text(encoding="utf-8")
+        cat_path.write_text(
+            text.replace("True,True,False,True", "True,True,True,True"),
+            encoding="utf-8",
+        )
+        with self.SessionFactory() as session:
+            report = run_import_pipeline(
+                session,
+                self.data_dir,
+                expected_departments=2,
+                expected_categories=2,
+                expected_grievances=2,
+            )
+            self.assertEqual(report["status"], "rolled_back")
+            self.assertTrue(
+                any(
+                    "Sensitive/identity-hiding categories cannot allow auto-resolution" in e
+                    for e in report["validation"]["errors"]
+                )
+            )
+
+    def test_dry_run_validates_without_committing(self) -> None:
+        with self.SessionFactory() as session:
+            report = run_import_pipeline(
+                session,
+                self.data_dir,
+                expected_departments=2,
+                expected_categories=2,
+                expected_grievances=2,
+                dry_run=True,
+            )
+            self.assertEqual(report["status"], "dry_run_success")
+            self.assertTrue(report["dry_run"])
+            self.assertTrue(report["validation"]["valid"])
+            self.assertEqual(session.scalar(select(func.count()).select_from(Department)), 0)
+            self.assertEqual(session.scalar(select(func.count()).select_from(Grievance)), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

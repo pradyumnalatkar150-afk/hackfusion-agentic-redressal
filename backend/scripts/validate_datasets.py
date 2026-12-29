@@ -73,13 +73,35 @@ def validate_loaded_data(
         c.category_id: c for c in session.scalars(select(GrievanceCategory)).all()
     }
 
-    # Check category -> department FKs
+    # Check category -> department FKs and safety rules
     orphan_categories = [
         c.category_id for c in categories.values() if c.department_id not in dept_ids
     ]
     if orphan_categories:
         errors.append(
             f"Categories referencing unknown department_id: {orphan_categories[:10]}"
+        )
+
+    unsafe_auto_close_categories = [
+        c.category_id
+        for c in categories.values()
+        if (c.sensitive or c.identity_hiding) and c.ai_auto_close_allowed
+    ]
+    if unsafe_auto_close_categories:
+        errors.append(
+            f"Sensitive/identity-hiding categories cannot allow auto-resolution: "
+            f"{unsafe_auto_close_categories[:10]}"
+        )
+
+    missing_assignees = [
+        c.category_id
+        for c in categories.values()
+        if not c.default_assignee or not c.default_assignee.strip()
+    ]
+    if missing_assignees:
+        warnings.append(
+            f"{len(missing_assignees)} category record(s) missing default_assignee "
+            f"(first 5: {missing_assignees[:5]})"
         )
 
     # Check mock-contact safety flag on departments
@@ -171,10 +193,12 @@ def run_import_pipeline(
     expected_departments: int = EXPECTED_DEPARTMENTS,
     expected_categories: int = EXPECTED_CATEGORIES,
     expected_grievances: int = EXPECTED_GRIEVANCES,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Execute the full dependency-ordered import inside a single transaction.
 
-    Commits only if every step and validation check passes; otherwise rolls back.
+    Commits only if every step and validation check passes and dry_run is False;
+    otherwise rolls back safely.
     """
     dept_csv = data_dir / "department_directory.csv"
     cat_csv = data_dir / "grievance_category_master.csv"
@@ -182,6 +206,7 @@ def run_import_pipeline(
 
     report: dict[str, Any] = {
         "status": "failed",
+        "dry_run": dry_run,
         "data_dir": str(data_dir),
         "steps": {},
         "validation": {},
@@ -203,6 +228,11 @@ def run_import_pipeline(
         if not validation["valid"]:
             session.rollback()
             report["status"] = "rolled_back"
+            return report
+
+        if dry_run:
+            session.rollback()
+            report["status"] = "dry_run_success"
             return report
 
         session.commit()
@@ -229,12 +259,21 @@ def main() -> int:
         default=None,
         help="Optional path to write the JSON import & validation report.",
     )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate the full import inside a transaction, then roll back without committing.",
+    )
     args = parser.parse_args()
 
     from app.database.connection import SessionLocal
 
     with SessionLocal() as session:
-        report = run_import_pipeline(session, data_dir=args.data_dir)
+        report = run_import_pipeline(
+            session,
+            data_dir=args.data_dir,
+            dry_run=args.dry_run,
+        )
 
     formatted = json.dumps(report, indent=2)
     print(formatted)
@@ -242,7 +281,7 @@ def main() -> int:
     if args.report_json is not None:
         args.report_json.write_text(formatted + "\n", encoding="utf-8")
 
-    return 0 if report["status"] == "success" else 1
+    return 0 if report["status"] in {"success", "dry_run_success"} else 1
 
 
 if __name__ == "__main__":

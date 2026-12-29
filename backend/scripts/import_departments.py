@@ -21,7 +21,6 @@ REQUIRED_COLUMNS = (
     "contact_email_demo",
     "contact_channel",
     "mock_webhook_id",
-    "is_real_contact",
 )
 
 
@@ -36,6 +35,31 @@ def parse_bool(value: str | bool | None) -> bool:
     if normalized in {"false", "0", "no", "n", ""}:
         return False
     raise ValueError(f"Invalid boolean value: {value!r}")
+
+
+def parse_optional_bool(value: str | bool | None) -> bool | None:
+    """Parse an optional boolean flag, returning None when omitted or blank."""
+    if isinstance(value, bool):
+        return value
+    if value is None or not value.strip():
+        return None
+    normalized = value.strip().lower()
+    if normalized in {"true", "1", "yes", "y"}:
+        return True
+    if normalized in {"false", "0", "no", "n"}:
+        return False
+    raise ValueError(f"Invalid boolean value: {value!r}")
+
+
+def parse_required_bool(value: str | bool | None, *, field_name: str, context: str) -> bool:
+    """Parse a required safety/policy boolean; never silently default missing values to False."""
+    parsed = parse_optional_bool(value)
+    if parsed is None:
+        raise ValueError(
+            f"{context}: missing required safety/policy boolean field {field_name!r}; "
+            "refusing to silently default to False."
+        )
+    return parsed
 
 
 def import_departments(session: Session, csv_path: Path) -> dict[str, int]:
@@ -69,7 +93,7 @@ def import_departments(session: Session, csv_path: Path) -> dict[str, int]:
                 "contact_email_demo": (row.get("contact_email_demo") or "").strip(),
                 "contact_channel": (row.get("contact_channel") or "").strip(),
                 "mock_webhook_id": (row.get("mock_webhook_id") or "").strip(),
-                "is_real_contact": parse_bool(row.get("is_real_contact")),
+                "is_real_contact": parse_optional_bool(row.get("is_real_contact")),
                 "notes": (row.get("notes") or "").strip() or None,
             }
 

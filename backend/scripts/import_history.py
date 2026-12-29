@@ -12,7 +12,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.models.grievance import Grievance
-from scripts.import_departments import parse_bool
+from scripts.import_departments import parse_required_bool
 
 REQUIRED_COLUMNS = (
     "grievance_id",
@@ -31,7 +31,6 @@ REQUIRED_COLUMNS = (
     "identity_hiding",
     "resolution_actor",
     "ai_auto_closed",
-    "data_origin",
 )
 
 
@@ -71,6 +70,12 @@ def import_history(session: Session, csv_path: Path) -> dict[str, int]:
                     f"{csv_path.name}:{line_no}: missing submission_date for {grievance_id!r}"
                 )
 
+            context = f"{csv_path.name}:{line_no} ({grievance_id})"
+            sla_raw = (row.get("sla_days") or "").strip()
+            sla_days = int(sla_raw)
+            if sla_days <= 0:
+                raise ValueError(f"{context}: sla_days must be a positive integer, got {sla_days}")
+
             payload = {
                 "grievance_id": grievance_id,
                 "complaint_text": (row.get("complaint_text") or "").strip(),
@@ -86,12 +91,18 @@ def import_history(session: Session, csv_path: Path) -> dict[str, int]:
                 "resolution_text": (row.get("resolution_text") or "").strip() or None,
                 "citizen_feedback": (row.get("citizen_feedback") or "").strip() or None,
                 "priority": (row.get("priority") or "").strip(),
-                "sla_days": int((row.get("sla_days") or "").strip()),
-                "sensitive": parse_bool(row.get("sensitive")),
-                "identity_hiding": parse_bool(row.get("identity_hiding")),
+                "sla_days": sla_days,
+                "sensitive": parse_required_bool(
+                    row.get("sensitive"), field_name="sensitive", context=context
+                ),
+                "identity_hiding": parse_required_bool(
+                    row.get("identity_hiding"), field_name="identity_hiding", context=context
+                ),
                 "resolution_actor": (row.get("resolution_actor") or "").strip() or "NOT_RESOLVED",
-                "ai_auto_closed": parse_bool(row.get("ai_auto_closed")),
-                "data_origin": (row.get("data_origin") or "").strip() or "SYNTHETIC_DEMO",
+                "ai_auto_closed": parse_required_bool(
+                    row.get("ai_auto_closed"), field_name="ai_auto_closed", context=context
+                ),
+                "data_origin": (row.get("data_origin") or "").strip() or None,
             }
 
             existing = session.get(Grievance, grievance_id)

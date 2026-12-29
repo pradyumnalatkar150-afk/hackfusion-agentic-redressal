@@ -5,7 +5,7 @@ export interface Department {
   jurisdiction_type: string;
   jurisdiction_mapping: string;
   contact_channel: string;
-  is_real_contact: boolean;
+  is_real_contact: boolean | null;
 }
 
 export interface GrievanceCategory {
@@ -13,11 +13,14 @@ export interface GrievanceCategory {
   category: string;
   subcategory: string;
   department_id: string;
+  responsible_department_id?: string | null;
+  default_assignee?: string | null;
   default_priority: string;
   sla_days: number;
   sensitive: boolean;
   identity_hiding: boolean;
   ai_auto_close_allowed: boolean;
+  auto_resolution_allowed?: boolean | null;
   human_review_required: boolean;
 }
 
@@ -206,4 +209,72 @@ export interface DemoScenario {
   title: string;
   description: string;
   expected_outcome: string;
+}
+
+export interface CitizenDispute {
+  id: string;
+  grievance_id: string;
+  outcome: string;
+  reason: string | null;
+  actor_id: string | null;
+  created_at: string;
+}
+
+export interface ActionExecutionItem {
+  id: string;
+  action_type: string;
+  actor_type: string;
+  policy_decision: string;
+  authorization_result: string;
+  execution_status: string;
+  error_details: string | null;
+  created_at: string;
+}
+
+export interface ObservabilityTraceSpan {
+  span_id: string;
+  parent_trace_id: string;
+  stage_name: string;
+  status: string;
+  started_at: string;
+  duration_ms: number | null;
+  metadata: Record<string, unknown>;
+  error: string | null;
+}
+
+export interface ObservabilityTrace {
+  trace_id: string;
+  run_id: string;
+  name: string;
+  status: string;
+  started_at: string;
+  ended_at: string | null;
+  exported_to_langfuse: boolean;
+  spans: ObservabilityTraceSpan[];
+}
+
+export interface RagRetrievedCase {
+  grievance_id: string;
+  similarity_score: number;
+  category_id: string;
+  department_id: string;
+  status: string;
+  complaint_text: string;
+  resolution_text: string | null;
+  citizen_feedback?: string | null;
+}
+
+export interface RagEvidenceSummary {
+  historical_facts: string[];
+  non_authoritative_note: string;
+  weak_evidence_warning?: string | null;
+}
+
+export interface RagSearchResponse {
+  query: string;
+  retrieval_quality: string;
+  source_grievance_ids: string[];
+  evidence_summary: RagEvidenceSummary;
+  retrieved_cases: RagRetrievedCase[];
+  authorizes_auto_closure?: boolean;
 }

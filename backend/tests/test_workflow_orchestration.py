@@ -20,6 +20,7 @@ from app.agents.grievance_workflow import (  # noqa: E402
 )
 from app.main import app  # noqa: E402
 from app.models import (  # noqa: E402
+    ActionExecution,
     Base,
     Department,
     GrievanceCategory,
@@ -79,6 +80,7 @@ class TestWorkflowOrchestration(unittest.TestCase):
                         category="Roads",
                         subcategory="Potholes",
                         department_id="D001",
+                        default_assignee="Public Works Department - Duty Officer (Demo)",
                         default_priority="HIGH",
                         sla_days=5,
                         sensitive=False,
@@ -91,6 +93,7 @@ class TestWorkflowOrchestration(unittest.TestCase):
                         category="Women and Child Welfare",
                         subcategory="Women safety",
                         department_id="D017",
+                        default_assignee="District Women Support Cell - Duty Officer (Demo)",
                         default_priority="CRITICAL",
                         sla_days=1,
                         sensitive=True,
@@ -145,12 +148,25 @@ class TestWorkflowOrchestration(unittest.TestCase):
             self.assertIn("ASSIGN_DEPARTMENT", run.state_json["executed_actions"])
             self.assertIn("CREATE_SIMULATED_NOTIFICATION", run.state_json["executed_actions"])
             self.assertEqual(
+                run.state_json["recommended_assignee"],
+                "Public Works Department - Duty Officer (Demo)",
+            )
+            # Centralized policy-checked action_executions records created
+            self.assertEqual(
+                db.scalar(select(func.count()).select_from(ActionExecution)), 2
+            )
+            self.assertEqual(
                 db.scalar(select(func.count()).select_from(OperationalGrievanceAssignment)), 1
             )
             notif = db.scalar(select(Notification))
             self.assertIsNotNone(notif)
             self.assertTrue(notif.is_simulated)
             self.assertEqual(notif.status, "simulated")
+            # All 10 non-paused nodes completed in LangGraph StateGraph
+            self.assertIn("classification_node", run.completed_nodes)
+            self.assertIn("category_master_lookup_node", run.completed_nodes)
+            self.assertIn("rag_evidence_retrieval_node", run.completed_nodes)
+            self.assertIn("audit_and_response_node", run.completed_nodes)
 
     def test_sensitive_grievance_pauses_and_resumes_safely(self) -> None:
         with self.SessionFactory() as db:
@@ -193,6 +209,15 @@ class TestWorkflowOrchestration(unittest.TestCase):
             )
             self.assertEqual(run.status, "WAITING_HUMAN_REVIEW")
             self.assertTrue(run.state_json["human_review_required"])
+
+    def test_missing_confidence_fails_safe_to_human_review(self) -> None:
+        with self.SessionFactory() as db:
+            g = self._add_grievance(db, "HF-WF-4", cat_id="C001", dept_id="D001")
+            run = run_grievance_workflow(
+                db, grievance_id=g.id, classification_confidence=None, embedding_provider=self.emb
+            )
+            self.assertEqual(run.status, "WAITING_HUMAN_REVIEW")
+            self.assertIn("MISSING_CLASSIFICATION_CONFIDENCE", run.state_json["human_review_reasons"])
 
 
 if __name__ == "__main__":

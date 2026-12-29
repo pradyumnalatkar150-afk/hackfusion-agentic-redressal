@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from app.core.config import settings
 from app.services.pii_redaction import redact_pii
 
 logger = logging.getLogger("grievai.observability")
@@ -135,9 +136,9 @@ _LAST_EXPORT_ERROR: str | None = None
 
 
 def _try_get_langfuse_client() -> Any | None:
-    public_key = os.getenv("LANGFUSE_PUBLIC_KEY")
-    secret_key = os.getenv("LANGFUSE_SECRET_KEY")
-    host = os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com")
+    public_key = settings.LANGFUSE_PUBLIC_KEY or os.getenv("LANGFUSE_PUBLIC_KEY")
+    secret_key = settings.LANGFUSE_SECRET_KEY or os.getenv("LANGFUSE_SECRET_KEY")
+    host = settings.LANGFUSE_HOST or os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com")
     if not public_key or not secret_key:
         return None
     try:
@@ -230,7 +231,9 @@ def get_local_traces(limit: int = 50) -> list[dict[str, Any]]:
 
 
 def get_observability_status() -> dict[str, Any]:
-    configured = bool(os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY"))
+    secret_set = bool(settings.LANGFUSE_SECRET_KEY or os.getenv("LANGFUSE_SECRET_KEY"))
+    public_set = bool(settings.LANGFUSE_PUBLIC_KEY or os.getenv("LANGFUSE_PUBLIC_KEY"))
+    configured = secret_set and public_set
     sdk_installed = False
     try:
         import langfuse  # type: ignore[import-not-found]  # noqa: F401

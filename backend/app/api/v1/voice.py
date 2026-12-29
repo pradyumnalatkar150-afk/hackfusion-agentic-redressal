@@ -77,7 +77,8 @@ async def intake_voice_complaint(
             detail=f"Unsupported audio format {ext!r}. Allowed: {sorted(ALLOWED_EXTENSIONS)}.",
         )
 
-    if file.content_type and file.content_type.lower() not in ALLOWED_CONTENT_TYPES:
+    raw_ct = (file.content_type or "").split(";", 1)[0].strip().lower()
+    if raw_ct and raw_ct not in ALLOWED_CONTENT_TYPES:
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             detail=f"Unsupported content type {file.content_type!r}.",

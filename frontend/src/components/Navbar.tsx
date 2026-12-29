@@ -26,6 +26,12 @@ export function Navbar() {
             Officer
           </Link>
           <Link
+            href="/officer/agents"
+            className="rounded-md px-3 py-1.5 text-slate-700 hover:bg-slate-100"
+          >
+            Agent Center
+          </Link>
+          <Link
             href="/demo"
             className="rounded-md bg-civic-50 px-3 py-1.5 text-civic-600 hover:bg-blue-100"
           >

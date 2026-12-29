@@ -88,10 +88,40 @@ export const api = {
       grievanceId ? `/api/v1/notifications?grievance_id=${grievanceId}` : "/api/v1/notifications"
     ),
 
-  runWorkflow: (grievanceId: string) =>
+  runWorkflow: (grievanceId: string, classificationConfidence: number | null = null) =>
     request<Record<string, unknown>>(`/api/v1/workflows/grievances/${grievanceId}/run`, {
       method: "POST",
-      body: JSON.stringify({ classification_confidence: 0.9 }),
+      body: JSON.stringify({ classification_confidence: classificationConfidence }),
+    }),
+
+  listActionsForGrievance: (grievanceId: string) =>
+    request<import("./types").ActionExecutionItem[]>(`/api/v1/grievances/${grievanceId}/actions`),
+
+  confirmResolution: (grievanceId: string, reason?: string) =>
+    request<import("./types").CitizenDispute>(
+      `/api/v1/grievances/${grievanceId}/confirm-resolution`,
+      {
+        method: "POST",
+        body: JSON.stringify({ reason: reason || "Citizen confirmed resolution." }),
+      }
+    ),
+
+  disputeResolution: (grievanceId: string, reason: string) =>
+    request<import("./types").CitizenDispute>(
+      `/api/v1/grievances/${grievanceId}/dispute`,
+      {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      }
+    ),
+
+  listDisputes: (grievanceId: string) =>
+    request<import("./types").CitizenDispute[]>(`/api/v1/grievances/${grievanceId}/disputes`),
+
+  ragSearch: (query: string, categoryId?: string) =>
+    request<import("./types").RagSearchResponse>("/api/v1/rag/search", {
+      method: "POST",
+      body: JSON.stringify({ query, category_id: categoryId || null, top_k: 5 }),
     }),
 
   resumeWorkflow: (
@@ -111,4 +141,6 @@ export const api = {
   resetDemo: () =>
     request<Record<string, number>>("/api/v1/demo/reset", { method: "POST" }),
   observabilityStatus: () => request<Record<string, unknown>>("/api/v1/observability/status"),
+  observabilityTraces: (limit = 20) =>
+    request<import("./types").ObservabilityTrace[]>(`/api/v1/observability/traces?limit=${limit}`),
 };

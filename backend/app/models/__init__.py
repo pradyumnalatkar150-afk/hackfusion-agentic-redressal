@@ -3,6 +3,7 @@ from app.models.action import ActionExecution
 from app.models.assignment import GrievanceAssignment
 from app.models.audit import AuditLog
 from app.models.embedding import GrievanceEmbedding
+from app.models.governance import CitizenDispute, UserAccount, WorkflowOutbox
 from app.models.grievance import Grievance
 from app.models.incident import Incident, IncidentGrievance
 from app.models.notification import NotificationLog
@@ -48,4 +49,7 @@ __all__ = [
     "Notification",
     "SLAAlert",
     "WorkflowRun",
+    "UserAccount",
+    "CitizenDispute",
+    "WorkflowOutbox",
 ]

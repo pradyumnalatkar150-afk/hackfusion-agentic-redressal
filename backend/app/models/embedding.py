@@ -55,8 +55,14 @@ class GrievanceEmbedding(Base):
     source_id: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     embedding_model: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    model_version: Mapped[str | None] = mapped_column(String(50), nullable=True, default=None)
     embedding_dimensions: Mapped[int] = mapped_column(Integer, nullable=False, default=768)
     embedding: Mapped[list[float]] = mapped_column(EmbeddingVectorType, nullable=False)
+    generated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

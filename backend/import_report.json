@@ -1,13 +1,37 @@
 {
-  "status": "rolled_back",
+  "status": "success",
+  "dry_run": false,
   "data_dir": "C:\\Users\\Pradyumna\\.gemini\\antigravity\\scratch\\hackfusion-agentic-redressal\\data",
   "steps": {
     "departments": {
-      "inserted": 20,
-      "updated": 0,
+      "inserted": 17,
+      "updated": 3,
       "total_in_csv": 20
+    },
+    "categories": {
+      "inserted": 27,
+      "updated": 3,
+      "total_in_csv": 30
+    },
+    "grievances": {
+      "inserted": 800,
+      "updated": 0,
+      "total_in_csv": 800
     }
   },
-  "validation": {},
-  "error": "(psycopg.errors.ForeignKeyViolation) insert or update on table \"grievance_categories\" violates foreign key constraint \"grievance_categories_department_id_fkey\"\nDETAIL:  Key (department_id)=(DEPT-001) is not present in table \"departments\".\n[SQL: INSERT INTO grievance_categories (category_id, category, subcategory, department_id, default_priority, sla_days, sensitive, identity_hiding, ai_auto_close_allowed, human_review_required, data_origin, notes) VALUES (%(category_id)s::VARCHAR, %(category)s::VARCHAR, %(subcategory)s::VARCHAR, %(department_id)s::VARCHAR, %(default_priority)s::VARCHAR, %(sla_days)s::INTEGER, %(sensitive)s, %(identity_hiding)s, %(ai_auto_close_allowed)s, %(human_review_required)s, %(data_origin)s::VARCHAR, %(notes)s::VARCHAR)]\n[parameters: [{'category_id': 'CAT-001', 'category': 'Infrastructure', 'subcategory': 'Road Repair', 'department_id': 'DEPT-001', 'default_priority': 'MEDIUM', 'sla_days': 3, 'sensitive': False, 'identity_hiding': False, 'ai_auto_close_allowed': False, 'human_review_required': False, 'data_origin': 'SYNTHETIC_DEMO', 'notes': None}, {'category_id': 'CAT-002', 'category': 'Water Supply', 'subcategory': 'Pipe Leakage', 'department_id': 'DEPT-002', 'default_priority': 'HIGH', 'sla_days': 1, 'sensitive': False, 'identity_hiding': False, 'ai_auto_close_allowed': False, 'human_review_required': False, 'data_origin': 'SYNTHETIC_DEMO', 'notes': None}, {'category_id': 'CAT-003', 'category': 'Sanitation', 'subcategory': 'Garbage Collection', 'department_id': 'DEPT-003', 'default_priority': 'MEDIUM', 'sla_days': 2, 'sensitive': False, 'identity_hiding': False, 'ai_auto_close_allowed': False, 'human_review_required': False, 'data_origin': 'SYNTHETIC_DEMO', 'notes': None}]]\n(Background on this error at: https://sqlalche.me/e/21/gkpj)"
+  "validation": {
+    "valid": true,
+    "counts": {
+      "departments": 20,
+      "categories": 30,
+      "grievances": 800
+    },
+    "expected_counts": {
+      "departments": 20,
+      "categories": 30,
+      "grievances": 800
+    },
+    "errors": [],
+    "warnings": []
+  }
 }

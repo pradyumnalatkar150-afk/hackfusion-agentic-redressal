@@ -3,11 +3,14 @@ from datetime import date, datetime, time, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.agents import tools
 from app.database.connection import get_db
+from app.models.governance import CitizenDispute
 from app.models.operational import GrievanceStatusHistory, OperationalGrievance
 from app.schemas.operational import (
     OperationalGrievancePage,
@@ -120,3 +123,140 @@ def get_grievance_status_history(
             status_code=503,
             detail="Database error while retrieving status history.",
         ) from exc
+
+
+class CitizenFeedbackActionRequest(BaseModel):
+    reason: str | None = Field(default=None, max_length=1000)
+    actor_id: str | None = Field(default=None, max_length=100)
+
+
+class CitizenDisputeResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    grievance_id: UUID
+    outcome: str
+    reason: str | None = None
+    actor_id: str | None = None
+    created_at: datetime
+
+
+@router.post("/{grievance_id}/confirm-resolution", response_model=CitizenDisputeResponse)
+def confirm_resolution(
+    grievance_id: UUID,
+    payload: CitizenFeedbackActionRequest,
+    db: Session = Depends(get_db),
+) -> CitizenDispute:
+    """Citizen explicitly confirms a resolved grievance, transitioning it to CLOSED."""
+    grievance = db.get(OperationalGrievance, grievance_id)
+    if grievance is None:
+        raise HTTPException(status_code=404, detail="Grievance not found.")
+    old_status = grievance.status.upper()
+    if old_status != "RESOLVED":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only RESOLVED grievances can be confirmed closed (current: {old_status}).",
+        )
+    grievance.status = "CLOSED"
+    db.add(
+        GrievanceStatusHistory(
+            grievance_id=grievance.id,
+            from_status=old_status,
+            to_status="CLOSED",
+            changed_by_actor_type="CITIZEN",
+            changed_by_actor_id=payload.actor_id,
+            reason=payload.reason or "Citizen confirmed satisfactory resolution.",
+        )
+    )
+    dispute = CitizenDispute(
+        grievance_id=grievance.id,
+        outcome="CONFIRMED_CLOSED",
+        reason=payload.reason or "Citizen confirmed resolution.",
+        actor_id=payload.actor_id,
+    )
+    db.add(dispute)
+    tools.record_audit_event(
+        db,
+        grievance_id=grievance.id,
+        actor_type="CITIZEN",
+        actor_id=payload.actor_id,
+        action="CITIZEN_CONFIRMED_RESOLUTION",
+        policy_reason="Explicit citizen confirmation closed the grievance.",
+        related_entity_type="operational_grievances",
+        related_entity_id=str(grievance.id),
+    )
+    db.commit()
+    db.refresh(dispute)
+    return dispute
+
+
+@router.post("/{grievance_id}/dispute", response_model=CitizenDisputeResponse)
+def dispute_resolution(
+    grievance_id: UUID,
+    payload: CitizenFeedbackActionRequest,
+    db: Session = Depends(get_db),
+) -> CitizenDispute:
+    """Citizen disputes a resolved/closed grievance -> auto-reopens to IN_PROGRESS and queues human review."""
+    grievance = db.get(OperationalGrievance, grievance_id)
+    if grievance is None:
+        raise HTTPException(status_code=404, detail="Grievance not found.")
+    old_status = grievance.status.upper()
+    if old_status not in {"RESOLVED", "CLOSED"}:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only RESOLVED or CLOSED grievances can be disputed (current: {old_status}).",
+        )
+    reason_text = payload.reason or "Citizen disputed resolution and requested reopening."
+    grievance.status = "IN_PROGRESS"
+    db.add(
+        GrievanceStatusHistory(
+            grievance_id=grievance.id,
+            from_status=old_status,
+            to_status="IN_PROGRESS",
+            changed_by_actor_type="CITIZEN",
+            changed_by_actor_id=payload.actor_id,
+            reason=f"Auto-reopened on citizen dispute: {reason_text}",
+        )
+    )
+    dispute = CitizenDispute(
+        grievance_id=grievance.id,
+        outcome="DISPUTED_REOPENED",
+        reason=reason_text,
+        actor_id=payload.actor_id,
+    )
+    db.add(dispute)
+    tools.create_human_review_idempotent(
+        db,
+        grievance_id=grievance.id,
+        review_reason=f"CITIZEN_DISPUTE_REOPEN: {reason_text}"[:200],
+        reviewer_role="SUPERVISOR",
+    )
+    tools.record_audit_event(
+        db,
+        grievance_id=grievance.id,
+        actor_type="CITIZEN",
+        actor_id=payload.actor_id,
+        action="CITIZEN_DISPUTED_REOPENED",
+        policy_reason="Grievance automatically reopened and queued for supervisor review.",
+        related_entity_type="operational_grievances",
+        related_entity_id=str(grievance.id),
+    )
+    db.commit()
+    db.refresh(dispute)
+    return dispute
+
+
+@router.get("/{grievance_id}/disputes", response_model=list[CitizenDisputeResponse])
+def list_disputes(
+    grievance_id: UUID,
+    db: Session = Depends(get_db),
+) -> list[CitizenDispute]:
+    grievance = db.get(OperationalGrievance, grievance_id)
+    if grievance is None:
+        raise HTTPException(status_code=404, detail="Grievance not found.")
+    stmt = (
+        select(CitizenDispute)
+        .where(CitizenDispute.grievance_id == grievance_id)
+        .order_by(CitizenDispute.created_at.desc())
+    )
+    return list(db.scalars(stmt).all())

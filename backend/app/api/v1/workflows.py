@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.agents.grievance_workflow import resume_grievance_workflow, run_grievance_workflow
+from app.core.config import settings
 from app.database.connection import get_db
 from app.models.workflow import WorkflowRun
 from app.schemas.workflows import (
@@ -34,7 +35,8 @@ def start_workflow(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=503, detail="Database error running workflow.") from exc
+        detail = f"Database error running workflow: {exc}" if settings.DEBUG else "Database error running workflow."
+        raise HTTPException(status_code=503, detail=detail) from exc
 
 
 @router.get("/{run_id}", response_model=WorkflowRunResponse)
@@ -76,4 +78,5 @@ def resume_workflow(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=503, detail="Database error resuming workflow.") from exc
+        detail = f"Database error resuming workflow: {exc}" if settings.DEBUG else "Database error resuming workflow."
+        raise HTTPException(status_code=503, detail=detail) from exc

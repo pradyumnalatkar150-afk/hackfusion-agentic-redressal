@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     actions,
+    auth,
     demo,
     drafts,
     grievances,
@@ -22,6 +23,7 @@ api_router = APIRouter(prefix="/api/v1")
 
 # Static routes before parameterized /grievances/{grievance_id}
 api_router.include_router(health.router)
+api_router.include_router(auth.router)
 api_router.include_router(reference.router)
 api_router.include_router(history.router)
 api_router.include_router(metrics.router)

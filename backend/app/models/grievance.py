@@ -46,7 +46,7 @@ class Grievance(Base):
 
     resolution_actor: Mapped[str] = mapped_column(String(50), nullable=False, default="NOT_RESOLVED")
     ai_auto_closed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    data_origin: Mapped[str] = mapped_column(String(50), nullable=False, default="SYNTHETIC_DEMO")
+    data_origin: Mapped[str | None] = mapped_column(String(50), nullable=True, default=None)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

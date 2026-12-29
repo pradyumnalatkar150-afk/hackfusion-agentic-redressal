@@ -1,7 +1,10 @@
 import json
+from pathlib import Path
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 class Settings(BaseSettings):
@@ -29,7 +32,7 @@ class Settings(BaseSettings):
 
     # Multilingual AI Intake (Gemini)
     GEMINI_API_KEY: str | None = None
-    GEMINI_MODEL: str = "gemini-2.0-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     GEMINI_TIMEOUT_SECONDS: float = 20.0
 
     # Multilingual Voice-to-Text
@@ -45,7 +48,7 @@ class Settings(BaseSettings):
 
     # RAG & Multilingual Embeddings (Task 1)
     EMBEDDING_PROVIDER: str = "gemini"  # "gemini" | "openai"
-    EMBEDDING_MODEL: str = "text-embedding-004"
+    EMBEDDING_MODEL: str = "gemini-embedding-001"
     EMBEDDING_DIMENSIONS: int = 768
     EMBEDDING_TIMEOUT_SECONDS: float = 20.0
     RAG_DEFAULT_TOP_K: int = 5
@@ -58,8 +61,17 @@ class Settings(BaseSettings):
     DUPLICATE_MATCH_THRESHOLD: float = 0.80
     DUPLICATE_AMBIGUOUS_THRESHOLD: float = 0.60
 
+    # Part 3 Auth / RBAC (override in production .env!)
+    AUTH_SECRET_KEY: str = "dev-only-change-me-in-production-grievai-secret"
+    AUTH_TOKEN_TTL_MINUTES: int = 480
+
+    # Observability (Langfuse)
+    LANGFUSE_PUBLIC_KEY: str | None = None
+    LANGFUSE_SECRET_KEY: str | None = None
+    LANGFUSE_HOST: str = "https://cloud.langfuse.com"
+
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(_ENV_FILE),
         env_file_encoding="utf-8",
         extra="ignore",
     )
