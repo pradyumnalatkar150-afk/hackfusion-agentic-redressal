@@ -6,10 +6,15 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# Environment
+# Environment & Secrets (NEVER commit to GitHub)
 .env
 .env.local
-.env.*.local
+.env.*
+*.env
+!.env.example
+!.env.local.example
+*.pem
+*.key
 
 # Node / Frontend
 node_modules/
@@ -17,8 +22,9 @@ node_modules/
 dist/
 build/
 
-# IDE / OS
+# IDE / OS / Temp
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+*.tar
